@@ -1,0 +1,673 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Работа без иллюзий</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600;700&family=Onest:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: шапка с живой сводкой, панель фильтров, затем единый список карточек с шкалой «доход против ПМ» */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --fg:#14212b; --muted:#5b6b78; --line:#dde3e8;
+  --accent:#0d5c63; --accent-soft:#dcefef;
+  --bad:#c0391b; --bad-soft:#fbe6df; --warn:#9a6700; --warn-soft:#fbf0d2; --ok:#1c7a46; --ok-soft:#dff2e6;
+  --font:'Onest',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f171d; --surface:#17222a; --fg:#e8eef2; --muted:#98a8b4; --line:#27363f;
+  --accent:#5cc2c8; --accent-soft:#12383c;
+  --bad:#ff8a6b; --bad-soft:#3a1d15; --warn:#e8b84a; --warn-soft:#3a2f10; --ok:#6fd49b; --ok-soft:#133323; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f171d; --surface:#17222a; --fg:#e8eef2; --muted:#98a8b4; --line:#27363f;
+  --accent:#5cc2c8; --accent-soft:#12383c;
+  --bad:#ff8a6b; --bad-soft:#3a1d15; --warn:#e8b84a; --warn-soft:#3a2f10; --ok:#6fd49b; --ok-soft:#133323; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.45;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1080px;margin:0 auto}
+header{padding-block:28px 18px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(26px,5vw,38px);line-height:1.05;margin:0 0 6px;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+h1 span{color:var(--accent)}
+.sub{margin:0;color:var(--muted);max-width:52ch}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:112px}
+.stat b{display:block;font-family:var(--mono);font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:12px}
+.stat.bad b{color:var(--bad)}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:grid;gap:14px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+label,.lbl{display:block;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em;text-transform:uppercase;margin-bottom:5px}
+select,input[type=search],input[type=number]{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font:inherit;font-size:13px;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.toggle{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;text-transform:none;letter-spacing:0;color:var(--fg);margin:0;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--bad)}
+.calc{border-top:1px dashed var(--line);padding-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.calc p{margin:0;grid-column:1/-1;font-size:13px;color:var(--muted)}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin:20px 0 10px}
+.bar .count{font-weight:600}
+.reset{font:inherit;font-size:13px;background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline;padding:4px}
+ul.list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 20px}
+.card.s-bad{border-left:4px solid var(--bad)}.card.s-warn{border-left:4px solid var(--warn)}.card.s-ok{border-left:4px solid var(--ok)}
+.ttl{margin:0;font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.where{color:var(--muted);font-size:13px}
+.price{text-align:right;min-width:0}
+.price .big{font-family:var(--mono);font-weight:600;font-size:20px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.price .unit{color:var(--muted);font-size:13px}
+.tags{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;padding:3px 9px;border-radius:999px;background:var(--bg);border:1px solid var(--line);color:var(--fg)}
+.tag.bad{background:var(--bad-soft);border-color:transparent;color:var(--bad);font-weight:600}
+.tag.warn{background:var(--warn-soft);border-color:transparent;color:var(--warn);font-weight:600}
+.tag.ok{background:var(--ok-soft);border-color:transparent;color:var(--ok);font-weight:600}
+.tag.pm{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+.meter{grid-column:1/-1;display:grid;gap:4px}
+.track{position:relative;height:8px;background:var(--bg);border-radius:4px;border:1px solid var(--line)}
+.fill{position:absolute;left:0;top:0;bottom:0;border-radius:3px 0 0 3px}
+.fill.rng{opacity:.35;border-radius:0}
+.fill.bad{background:var(--bad)}.fill.warn{background:var(--warn)}.fill.ok{background:var(--ok)}
+.mark{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg)}
+.mline{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+details{grid-column:1/-1;font-size:13px}
+summary{cursor:pointer;color:var(--accent);font-weight:500;width:max-content}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 14px;margin:10px 0 0}
+dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}
+.empty{background:var(--surface);border:1px dashed var(--line);border-radius:10px;padding:32px 16px;text-align:center;color:var(--muted)}
+footer{margin-top:28px;color:var(--muted);font-size:13px;display:grid;gap:6px;max-width:80ch}
+@media (max-width:560px){.card{grid-template-columns:minmax(0,1fr)}.price{text-align:left}dl{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:no-preference){.fill{transition:width .25s}}
+
+/* ===== вкладки, резюме, подбор ===== */
+:root{--paper:#fff;--ink:#14181c;--ink2:#4a5560;--rule:#c9d0d6}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:18px;overflow-x:auto}
+.tab{font:inherit;font-weight:600;font-size:15px;color:var(--muted);background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;cursor:pointer;white-space:nowrap;text-decoration:none}
+.tab[aria-current=page]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab .n{font-family:var(--mono);font-size:12px;background:var(--accent-soft);color:var(--accent);border-radius:999px;padding:1px 7px;margin-left:6px}
+.view[hidden]{display:none}
+.rgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.rgrid{grid-template-columns:minmax(0,1fr)}}
+.fcol{display:grid;gap:14px}
+fieldset{border:1px solid var(--line);border-radius:10px;background:var(--surface);margin:0;padding:14px 16px 16px;display:grid;gap:12px;min-width:0}
+legend{font-weight:700;font-size:15px;padding:0 6px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+textarea{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px;resize:vertical;min-height:72px}
+textarea:focus-visible,input[type=month]:focus-visible,input[type=text]:focus-visible,input[type=tel]:focus-visible,input[type=email]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],input[type=tel],input[type=email],input[type=month]{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 10px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.item{border:1px solid var(--line);border-radius:8px;padding:12px;display:grid;gap:10px;background:var(--bg)}
+.item input,.item textarea{background:var(--surface)}
+.btn{font:inherit;font-size:14px;font-weight:600;border-radius:6px;border:1px solid var(--accent);color:var(--accent);background:none;padding:8px 14px;cursor:pointer;width:max-content}
+.btn.pri{background:var(--accent);color:var(--surface)}
+.btn.ghost{border-color:var(--line);color:var(--muted)}
+.btn:disabled{opacity:.5;cursor:default}
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:8px;padding:10px 14px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.pcol{display:grid;gap:14px;position:sticky;top:12px;min-width:0}
+@media (max-width:900px){.pcol{position:static}}
+.check{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.check h3{margin:0 0 8px;font-size:14px}
+.check ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;font-size:13px}
+.check li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:6px}
+.check .mk{font-weight:700}.check .okc{color:var(--ok)}.check .wc{color:var(--warn)}.check .bc{color:var(--bad)}
+.sheetwrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:10px}
+.sheet{background:var(--paper);color:var(--ink);font-family:'Inter','Arial',sans-serif;font-size:10.5pt;line-height:1.4;width:100%;min-width:560px;padding:12mm 12mm;box-shadow:0 1px 6px rgba(0,0,0,.18);overflow-wrap:anywhere}
+.sheet h2{font-size:21pt;margin:0;line-height:1.1;letter-spacing:-.01em}
+.sheet .pos{font-size:13pt;font-weight:600;color:#0d5c63;margin:3px 0 6px}
+.sheet .contacts{color:var(--ink2);font-size:9.5pt;display:flex;flex-wrap:wrap;gap:2px 14px}
+.sheet .head{display:flex;gap:14px;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:10px;margin-bottom:8px}
+.sheet .head img{width:26mm;height:32mm;object-fit:cover;border-radius:3px;flex:none}
+.sheet h4{font-size:9.5pt;letter-spacing:.08em;text-transform:uppercase;margin:12px 0 4px;border-bottom:1px solid var(--rule);padding-bottom:2px}
+.sheet .job{margin-bottom:8px}
+.sheet .jt{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-weight:600}
+.sheet .jt span.d{font-weight:400;color:var(--ink2);font-size:9.5pt}
+.sheet .co{color:var(--ink2);font-size:9.5pt}
+.sheet ul{margin:3px 0 0;padding-left:18px}
+.sheet li{margin:1px 0}
+.sheet .ac{font-weight:600;font-size:9pt;color:#0d5c63;margin-top:4px}
+.sheet .sk{display:flex;flex-wrap:wrap;gap:4px 6px}
+.sheet .sk span{border:1px solid var(--rule);border-radius:3px;padding:0 7px;font-size:9.5pt}
+.sheet .ph{color:#8a949c;font-style:italic}
+.pageinfo{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.matchhead{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;display:grid;gap:6px}
+.matchhead h2{margin:0;font-size:18px}
+.score{font-family:var(--mono);font-weight:600;font-size:13px;padding:3px 9px;border-radius:999px;background:var(--accent);color:var(--surface)}
+.score.mid{background:var(--warn-soft);color:var(--warn)}
+.why{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.why b{color:var(--fg);font-weight:600}
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important}
+  .noprint{display:none!important}
+  .wrap>*:not(#viewResume){display:none!important}
+  #viewResume .rgrid{display:block}
+  #viewResume .pcol{position:static;display:block}
+  .sheetwrap{border:0;padding:0;background:none;overflow:visible}
+  .sheet{box-shadow:none;min-width:0;padding:14mm 14mm;font-size:10.5pt}
+}
+</style>
+
+</head><body>
+<div class="wrap">
+<header class="noprint">
+  <div>
+    <h1>Работа <span>без иллюзий</span></h1>
+    <p class="sub">Вакансии УрФО в одном формате: оплата и её тип, сравнение с прожиточным минимумом, график, занятость и оформление. Составьте резюме, и сервис подберёт вакансии под него.</p>
+  </div>
+  <div class="stats" aria-live="polite">
+    <div class="stat"><b id="stShown">0</b><small>вакансий в списке</small></div>
+    <div class="stat bad"><b id="stBelow">0</b><small>ниже ПМ</small></div>
+    <div class="stat"><b id="stOff">0</b><small>по ТК РФ</small></div>
+  </div>
+</header>
+
+<nav class="tabs noprint" aria-label="Разделы">
+  <a class="tab" href="#catalog">Каталог</a>
+  <a class="tab" href="#resume">Резюме</a>
+  <a class="tab" href="#match">Подбор для вас<span class="n" id="tabMatchN">0</span></a>
+</nav>
+<div class="view" id="viewCatalog">
+<section class="panel" aria-label="Фильтры">
+  <div class="row">
+    <div><label for="q">Поиск</label><input id="q" type="search" placeholder="Профессия или работодатель"></div>
+    <div><label for="city">Город</label><select id="city"></select></div>
+    <div><label for="ind">Сфера</label><select id="ind"></select></div>
+    <div><label for="sort">Сортировка</label>
+      <select id="sort"><option value="inc">Доход в месяц: по возрастанию</option><option value="dec">Доход в месяц: по убыванию</option><option value="gap">Сначала дальше от ПМ</option></select></div>
+  </div>
+  <div class="row">
+    <div><span class="lbl">Тип оплаты</span><div class="chips" id="fPay"></div></div>
+    <div><span class="lbl">Занятость</span><div class="chips" id="fEmp"></div></div>
+    <div><span class="lbl">Оформление</span><div class="chips" id="fOff"></div></div>
+    <div><span class="lbl">Уровень дохода</span><label class="toggle"><input type="checkbox" id="onlyBelow"> Только ниже ПМ</label></div>
+  </div>
+  <div class="calc">
+    <p>Сменную и почасовую оплату нельзя сравнить с месячным ПМ без графика. Задайте свой график, и сервис пересчитает доход в месяц.</p>
+    <div><label for="shifts">Смен в месяц</label><input id="shifts" type="number" min="1" max="31" value="15"></div>
+    <div><label for="hours">Часов в смену</label><input id="hours" type="number" min="1" max="24" value="8"></div>
+    <div><button class="reset" id="reset" type="button">Сбросить фильтры</button></div>
+  </div>
+</section>
+
+<div class="bar"><span class="count" id="count"></span><span class="where">Шкала: вертикальная черта — ПМ региона</span></div>
+<ul class="list" id="list"></ul>
+
+</div>
+<section class="view" id="viewResume" hidden>
+  <div class="banner noprint" id="exBanner" hidden>
+    <span>Резюме заполнено примером (вымышленный человек). Замените данные своими или очистите форму.</span>
+    <button class="btn ghost" type="button" id="clearEx">Очистить пример</button>
+  </div>
+  <div class="rgrid">
+    <div class="fcol noprint" id="form">
+      <fieldset><legend>Контакты</legend>
+        <div class="g2">
+          <div><label for="r_first">Имя</label><input id="r_first" type="text" data-k="first" autocomplete="given-name"></div>
+          <div><label for="r_last">Фамилия</label><input id="r_last" type="text" data-k="last" autocomplete="family-name"></div>
+        </div>
+        <div class="g2">
+          <div><label for="r_city">Город проживания</label><input id="r_city" type="text" data-k="city" list="cityList" autocomplete="off"></div>
+          <div><label class="toggle" style="margin-top:26px"><input id="r_reloc" type="checkbox" data-k="reloc"> Готов к переезду</label></div>
+        </div>
+        <datalist id="cityList"></datalist>
+        <div class="g2">
+          <div><label for="r_phone">Телефон</label><input id="r_phone" type="tel" data-k="phone" autocomplete="tel"></div>
+          <div><label for="r_tg">Telegram</label><input id="r_tg" type="text" data-k="tg" placeholder="@username"></div>
+          <div><label for="r_email">Почта</label><input id="r_email" type="email" data-k="email" autocomplete="email"></div>
+        </div>
+        <div>
+          <label for="r_photo">Фото (по желанию)</label>
+          <input id="r_photo" type="file" accept="image/*">
+          <p class="hint">Деловое или нейтральное фото. Для РФ-рынка привычно, но не обязательно. <button class="reset" type="button" id="rmPhoto">Убрать фото</button></p>
+        </div>
+        <p class="hint">Все вакансии каталога выполняются на объекте, удалённых среди них нет.</p>
+      </fieldset>
+
+      <fieldset><legend>Желаемая должность</legend>
+        <div><label for="r_pos">Одна должность</label><input id="r_pos" type="text" data-k="position" placeholder="Например: охранник"></div>
+        <p class="hint">Одно резюме — одна целевая должность. Для другой должности сделайте отдельное резюме.</p>
+      </fieldset>
+
+      <fieldset><legend>О себе</legend>
+        <textarea id="r_about" data-k="about" rows="4" placeholder="3–4 предложения: специализация, сильные стороны, мотивация"></textarea>
+        <p class="hint" id="aboutCnt"></p>
+      </fieldset>
+
+      <fieldset><legend>Опыт работы</legend>
+        <p class="hint">Порядок на листе автоматический: от новых мест к старым. Описывайте подробно только последние 5–7 лет по целевой должности. Результаты пишите с цифрами: «увеличил продажи на 25% за полгода».</p>
+        <div id="expList" style="display:grid;gap:10px"></div>
+        <button class="btn" type="button" id="addExp">+ Добавить место работы</button>
+      </fieldset>
+
+      <fieldset><legend>Ключевые навыки</legend>
+        <textarea id="r_skills" data-k="skills" rows="3" placeholder="Через запятую: инструменты, документы, программы, методы"></textarea>
+        <p class="hint">Берите слова из текста вакансий: по ним работает подбор, и их же ищут системы отбора (ATS).</p>
+      </fieldset>
+
+      <fieldset><legend>Образование</legend>
+        <div id="eduList" style="display:grid;gap:10px"></div>
+        <button class="btn" type="button" id="addEdu">+ Добавить учебное заведение</button>
+        <div><label for="r_courses">Курсы и сертификаты за 3–5 лет</label>
+        <textarea id="r_courses" data-k="courses" rows="2" placeholder="Каждый с новой строки: название, год"></textarea></div>
+      </fieldset>
+
+      <fieldset><legend>Что ищете (в резюме не печатается)</legend>
+        <div class="g2">
+          <div><label for="r_min">Желаемый доход от, ₽ в месяц</label><input id="r_min" type="number" min="0" step="1000" data-k="minInc"></div>
+        </div>
+        <div><span class="lbl">Занятость (без выбора подойдёт любая)</span><div class="chips" id="rEmp"></div></div>
+        <label class="toggle"><input id="r_tk" type="checkbox" data-k="onlyTK"> Только оформление по ТК РФ</label>
+        <label class="toggle"><input id="r_abv" type="checkbox" data-k="onlyAbove"> Скрывать вакансии ниже ПМ при моём графике</label>
+        <p class="hint">Сменную и почасовую оплату сервис пересчитывает по графику с вкладки «Каталог» (смен в месяц и часов в смену).</p>
+      </fieldset>
+    </div>
+
+    <div class="pcol">
+      <div class="noprint" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center">
+        <button class="btn pri" type="button" id="savePdf">Сохранить в PDF</button>
+        <button class="btn" type="button" id="toMatch">Показать подходящие вакансии →</button>
+      </div>
+      <p class="hint noprint" id="pdfHint">Кнопка откроет печать: выберите «Сохранить как PDF». Имя файла подставится само: Фамилия_Имя_Должность. В режиме предпросмотра внутри Claude печать заблокирована, на вашем хостинге она работает.</p>
+      <div class="check noprint"><h3>Проверка по требованиям</h3><ul id="checks"></ul></div>
+      <div class="pageinfo noprint"><span id="pageInfo"></span><span>Лист A4, шрифт Inter 10,5 pt</span></div>
+      <div class="sheetwrap"><article class="sheet" id="sheet"></article></div>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="viewMatch" hidden>
+  <div class="matchhead" id="matchHead"></div>
+  <div class="bar"><span class="count" id="mCount"></span><span class="where">Шкала: вертикальная черта — ПМ региона</span></div>
+  <ul class="list" id="mList"></ul>
+</section>
+
+<footer class="noprint">
+  <span>Данные: 100 вакансий hh.ru и Авито, Курганская, Свердловская, Челябинская и Тюменская области, сентябрь–октябрь 2026. Каждая карточка ведёт на исходное объявление.</span>
+  <span>ПМ трудоспособного населения на 2026 год (Росстат): Курганская обл. 19 405 ₽, Свердловская 20 438 ₽, Челябинская 18 992 ₽, Тюменская 20 644 ₽.</span>
+  <span>Для месячной оплаты сравнивается сумма из объявления. Для диапазона «ниже ПМ» значит, что верхняя граница ниже ПМ, «граница ниже ПМ» значит, что нижняя ниже, а верхняя нет. Для сменной и почасовой оплаты расчёт зависит от графика, который вы задаёте выше.</span>
+</footer>
+</div>
+
+<script>
+const DATA = [{"id":1,"t":"Уборщица/уборщик (Сталепромышленная компания), 18:00–20:00","req":"Опыт не требуется, знание моющих средств, аккуратность","off":"Да (ТК РФ)","ben":"Премии по итогам месяца","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":15000,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/137905714","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"18:00–20:00","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":2,"t":"Уборщица офисных помещений (Фабрика Мебели Гранд Кволити), 7:00–10:00","req":"Опыт от 1 года, умение пользоваться пылесосом, без вредных привычек","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":15000,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/137517666","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"7:00–10:00","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":3,"t":"Сторож-охранник (ВАЯК), сутки через двое, ГПХ","req":"Удостоверение охранника, физическая выносливость, опыт от 1 года","off":"Нет (ГПХ)","ben":"Нет","comp":"Неофициальная (серая)","exp":"не указан","lo":null,"hi":null,"one":1700,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/138747663","reg":"Курганская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Сменная / почасовая","sch":"сутки через двое, ГПХ","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":4,"t":"Санитарка/санитар (ИНВИТРО), пн–пт 16:30–19:00","req":"Медкнижка, знание санитарных норм, аккуратность","off":"Да (ТК РФ)","ben":"Скидки на услуги клиники","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":18500,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/136433266","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"пн–пт 16:30–19:00","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":5,"t":"Уборщица/уборщик (АльфаМед), смена 2300 ₽","req":"Без вредных привычек, умение работать в команде","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":2300,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/136312038","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 2300 ₽","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":6,"t":"Охранник (Курганстальмост)","req":"Удостоверение охранника, разряд, опыт от 1 года","off":"Да (ТК РФ)","ben":"Спецодежда, премии","comp":"Денежная + льготы","exp":"не указан","lo":33500,"hi":60900,"one":null,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/138125985","reg":"Курганская обл.","src":"hh.ru","ind":"охрана","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":7,"t":"Уборщик (iFCM), вахта","req":"Опыт не требуется, физическая выносливость, готовность к переезду","off":"Да (ТК РФ)","ben":"Бесплатное общежитие, питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":95000,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/138684885","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Вахта","sch":"вахта","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":8,"t":"Кассир (Пятёрочка), частичная занятость","req":"Медкнижка, работа с кассой, внимательность","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":41500,"city":"Курган","url":"https://kurgan.hh.ru/vacancy/131174765","reg":"Курганская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":9,"t":"Уборщица на неполный день, МКУ «Центр по обслуживанию зданий» (Шадринск), 4 ч/день, подработка","req":"Медкнижка, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":27200,"city":"Шадринск","url":"https://ekaterinburg.hh.ru/vacancy/134639002","reg":"Курганская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"4 ч/день, подработка","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":10,"t":"Вечерняя уборщица (Арбитражный суд), 3 раза в неделю","req":"Опыт не требуется, уборка территории, работа с инвентарем","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":800,"city":"Курган","url":"https://www.avito.ru/kurgan/vakansii/trebuetsya_vechernyaya_uborschik_tsa_7393732643","reg":"Курганская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Частичная занятость / подработка","sch":"3 раза в неделю","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":11,"t":"Дворник (Арбитражный суд), 3–4 раза в неделю","req":"Уборка территории, работа с инвентарем","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":10000,"city":"Курган","url":"https://www.avito.ru/kurgan/vakansii/trebuetsya_dvornik_8426876386","reg":"Курганская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"3–4 раза в неделю","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":12,"t":"Уборщик в ювелирный магазин «Хризолит», 2/2 по 6–7 ч","req":"Опыт от 1 года, медкнижка, аккуратность","off":"Да (ТК РФ)","ben":"Премии, скидки в магазине","comp":"Денежная + льготы","exp":"не указан","lo":15000,"hi":16000,"one":null,"city":"Курган","url":"https://www.avito.ru/kurgan/vakansii/uborschik_v_yuvelirnyy_magazin_hrizolit_7927142278","reg":"Курганская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2/2 по 6–7 ч","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":13,"t":"Уборщица на неполный день (офис Совкомбанка), до 4 ч","req":"Медкнижка, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":11400,"city":"Курган","url":"https://www.avito.ru/kurgan/vakansii/uborschitsa_na_nepolnyy_den_8381068623","reg":"Курганская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"до 4 ч","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":14,"t":"Уборщик производственных помещений и санузлов (АВТОЦЕНТР), 5-часовой день","req":"Опыт от 1 года, уборка производственных помещений, физическая выносливость","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":21000,"city":"Шадринск","url":"https://www.avito.ru/shadrinsk/vakansii/uborschik_proizvodstvennyh_pomescheniy_i_sanuzlov_2416679422","reg":"Курганская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"5-часовой день","pm":19405,"d":"сентябрь–октябрь 2026"},{"id":15,"t":"Уборщик служебных помещений (КДЦ «ОЗМР»), 2 ч/день вечером","req":"Медкнижка, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":20000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138662763","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2 ч/день вечером","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":16,"t":"Ночная уборщица (отель «Пале Рояль»), смена 3200 ₽","req":"Медкнижка, аккуратность, умение работать в ночную смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, униформа","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":3200,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136840661","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 3200 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":17,"t":"Администратор в хостел (Альянс-Строй), смена от 4300 ₽","req":"Коммуникабельность, знание ПК, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное проживание, питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":4300,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137888920","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за смену","emp":"Сменная / почасовая","sch":"смена от 4300 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":18,"t":"Уборщица/уборщик в банный комплекс («Пале Рояль»), 280 ₽/час","req":"Медкнижка, знание санпинов, физическая выносливость","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":280,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138426728","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за час","emp":"Сменная / почасовая","sch":"280 ₽/час","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":19,"t":"Бармен-кассир («Фрут Mix», ТРЦ Гринвич), смена 1800–3000 ₽","req":"Медкнижка, работа с кассой, коммуникабельность","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":1800,"hi":3000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137837047","reg":"Свердловская обл.","src":"hh.ru","ind":"торговля","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 1800–3000 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":20,"t":"Кухонный работник в школьную столовую, смена 2400 ₽","req":"Медкнижка, знание санпинов, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":2400,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137679087","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 2400 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":21,"t":"Дворник (детсад № 562), частичная занятость","req":"Физическая выносливость, уборка территории, без вредных привычек","off":"Да (ТК РФ)","ben":"Спецодежда, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":30000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136285402","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":22,"t":"Дворник (Гимназия № 45), 1 ч утром + 1 ч вечером","req":"Опыт от 1 года, уборка территории, работа с инвентарем","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":27000,"hi":32000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136308779","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"1 ч утром + 1 ч вечером","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":23,"t":"Дворник в паркинг (Деловой Дом), 4 ч","req":"Опыт от 1 года, уборка паркинга, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":20700,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/131303184","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"4 ч","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":24,"t":"Охранник (ЧОО «Стратагема»), 2/2","req":"Удостоверение охранника, разряд, опыт от 1 года","off":"Да (ТК РФ)","ben":"Премии, спецодежда","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":66000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/107979032","reg":"Свердловская обл.","src":"hh.ru","ind":"охрана","pt":"в месяц","emp":"Сменная / почасовая","sch":"2/2","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":25,"t":"Сторож-охранник (Уральский завод), 1/3","req":"Удостоверение охранника, опыт от 1 года, ответственность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":35000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/132905707","reg":"Свердловская обл.","src":"hh.ru","ind":"охрана","pt":"в месяц","emp":"Сменная / почасовая","sch":"1/3","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":26,"t":"Мойщик посуды («ПивКо»)","req":"Медкнижка, знание санпинов, работа в ночную смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, скидки","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":45000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/130638020","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":27,"t":"Мойщица (USTA Hotels, Ленина 40)","req":"Медкнижка, знание санпинов","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":40000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/130190189","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":28,"t":"Помощник официанта (ранер), 200 ₽/час","req":"Коммуникабельность, медкнижка, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":200,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138661850","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за час","emp":"Сменная / почасовая","sch":"200 ₽/час","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":29,"t":"Помощник официанта («Огниво»), 250 ₽/час","req":"Коммуникабельность, медкнижка, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":250,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138046492","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за час","emp":"Сменная / почасовая","sch":"250 ₽/час","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":30,"t":"Уборщица офиса (Сбербанк, Боровая 19), ГПХ","req":"Опыт не требуется, знание санпинов, аккуратность","off":"Нет (ГПХ)","ben":"Нет","comp":"Неофициальная (серая)","exp":"не указан","lo":null,"hi":null,"one":18700,"city":"Екатеринбург","url":"https://www.avito.ru/ekaterinburg/vakansii/uborschitsa_ofisa_8144804916","reg":"Свердловская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"ГПХ","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":31,"t":"Уборщик («Работа – это просто»), смена 1600 ₽","req":"Опыт от 1 года, физическая выносливость, уборка производственных помещений","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":1600,"city":"Нижний Тагил","url":"https://nizhny-tagil.hh.ru/vacancy/138649778","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 1600 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":32,"t":"Официант завтраков («Зелёный отель»), смена от 1410 ₽","req":"Медкнижка, коммуникабельность, работа с гостями","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":1410,"city":"Каменск-Уральский","url":"https://kamensk-uralsky.hh.ru/vacancy/136356071","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за смену","emp":"Сменная / почасовая","sch":"смена от 1410 ₽","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":33,"t":"Официант (ресторан «Сакварэли»), частичная занятость","req":"Медкнижка, коммуникабельность, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":40000,"city":"Каменск-Уральский","url":"https://kamensk-uralsky.hh.ru/vacancy/137715725","reg":"Свердловская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":20438,"d":"сентябрь–октябрь 2026"},{"id":34,"t":"Уборщица/уборщик в отделение банка (ЧЕЛЯБИНВЕСТБАНК), 2 ч в день, подменный","req":"Опыт не требуется, уборка в банке, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":14000,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/93138901","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2 ч в день, подменный","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":35,"t":"Уборщица/уборщик в банк (ЧЕЛЯБИНВЕСТБАНК), неполный день 7 ч","req":"Опыт не требуется, уборка в банке, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":20000,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138610608","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"неполный день 7 ч","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":36,"t":"Мерчандайзер («Работа-Про»), подработка","req":"Внимательность, опыт от 1 года, работа с товаром","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":80000,"hi":95000,"one":null,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/137628788","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подработка","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":37,"t":"Сотрудник на выкладку (ANCOR), частичная занятость","req":"Опыт не требуется, внимательность, работа с ТСД","off":"Да (ТК РФ)","ben":"Скидки на продукцию","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":9450,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138701178","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":38,"t":"Подменный мерчандайзер (КОНТИНЕНТ)","req":"Внимательность, опыт от 1 года, физическая выносливость","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":45000,"hi":50000,"one":null,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/136775901","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"не указан","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":39,"t":"Стационарный мерчандайзер (Дата Маркетинг), 2–3 ч","req":"Внимательность, опыт не требуется, работа с ТСД","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":5500,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/137522750","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2–3 ч","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":40,"t":"Продавец-кассир (Пятёрочка, Энтузиастов 16), частичная занятость","req":"Работа с кассой, внимательность, медкнижка","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":49200,"hi":66500,"one":null,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138324367","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":41,"t":"Кухонный работник/мойщик посуды («Работа – это просто»), ГПХ, смена от 2160 ₽","req":"Медкнижка, знание санпинов, работа в смену","off":"Нет (ГПХ)","ben":"Бесплатное питание","comp":"Неофициальная (серая)","exp":"не указан","lo":null,"hi":null,"one":2160,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/137293947","reg":"Челябинская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за смену","emp":"Сменная / почасовая","sch":"ГПХ, смена от 2160 ₽","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":42,"t":"Мойщик посуды (гастробар «Айвазовский»), 2/2, 240 ₽/час","req":"Медкнижка, знание санпинов, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":240,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/136602495","reg":"Челябинская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за час","emp":"Сменная / почасовая","sch":"2/2, 240 ₽/час","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":43,"t":"Уборщица/уборщик в банк, подменный сотрудник","req":"Опыт не требуется, уборка в банке, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":14000,"city":"Челябинск","url":"https://www.avito.ru/chelyabinsk/vakansii/uborschitsauborschik_banka_podmennyy_sotrudnik_4050302383","reg":"Челябинская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подменный сотрудник","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":44,"t":"Подработка уборщицы (швейный цех), 2 раза в неделю","req":"Опыт не требуется, уборка в цеху, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":800,"city":"Челябинск","url":"https://www.avito.ru/chelyabinsk/vakansii/podrabotka_uborschitsa_4186963043","reg":"Челябинская обл.","src":"Авито","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Частичная занятость / подработка","sch":"2 раза в неделю","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":45,"t":"Продавец-кассир (Пятёрочка, Октябрьская 2), частичная, смены 4–6 ч","req":"Работа с кассой, внимательность, медкнижка","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":49200,"hi":66500,"one":null,"city":"Миасс","url":"https://miass.hh.ru/vacancy/138549777","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная, смены 4–6 ч","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":46,"t":"Продавец-кассир (Чижик), 2/2","req":"Работа с кассой, внимательность, медкнижка","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":65550,"city":"Миасс","url":"https://miass.hh.ru/vacancy/137208077","reg":"Челябинская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Сменная / почасовая","sch":"2/2","pm":18992,"d":"сентябрь–октябрь 2026"},{"id":47,"t":"Уборщица/уборщик (Brow Bar №1), частичная занятость","req":"Опыт не требуется, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":15000,"hi":17000,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138625894","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":48,"t":"Уборщик (Детская студия «Чудо»), 2 ч вечером, ГПХ","req":"Медкнижка, аккуратность, опыт не требуется","off":"Нет (ГПХ)","ben":"Нет","comp":"Неофициальная (серая)","exp":"не указан","lo":null,"hi":null,"one":12000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137550355","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2 ч вечером, ГПХ","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":49,"t":"Уборщик (Хеликс Тюмень), 2–3 ч после 16:30, ГПХ","req":"Медкнижка, аккуратность, опыт не требуется","off":"Нет (ГПХ)","ben":"Нет","comp":"Неофициальная (серая)","exp":"не указан","lo":null,"hi":null,"one":10000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137886913","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"2–3 ч после 16:30, ГПХ","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":50,"t":"Дворник (Педан А.А.)","req":"Опыт не требуется, уборка территории, физическая выносливость","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":40000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138678977","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":51,"t":"Уборщик («Рекорд»), 2/2","req":"Опыт от 1 года, уборка территории, физическая выносливость","off":"Да (ТК РФ)","ben":"Спецодежда, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":27000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138686139","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Сменная / почасовая","sch":"2/2","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":52,"t":"Уборщик кинотеатра («Кофеин»)","req":"Опыт не требуется, уборка помещений кинотеатра","off":"Да (ТК РФ)","ben":"Бесплатные билеты в кино","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":36000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138710508","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":53,"t":"Охранник («Безопасный город»), смена 3000–3300 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":3000,"hi":3300,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138638883","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 3000–3300 ₽","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":54,"t":"Охранник (ИКБ), смена 3700 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":3700,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138732185","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Сменная / почасовая","sch":"смена 3700 ₽","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":55,"t":"Сторож-вахтёр (Тюменский химфармзавод)","req":"Удостоверение охранника, опыт от 1 года, ответственность","off":"Да (ТК РФ)","ben":"Спецодежда, премии","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":30000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137553245","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":56,"t":"Уборщица (ТюменьБурСтрой), 4 ч (15:00–19:00)","req":"Опыт не требуется, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":50000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138542874","reg":"Тюменская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"4 ч (15:00–19:00)","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":57,"t":"Продавец-кассир (Пятёрочка, Юганский 13), частичная занятость","req":"Работа с кассой, внимательность, медкнижка","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":44200,"hi":57460,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138730801","reg":"Тюменская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":58,"t":"Кассир (Пятёрочка, Центральная площадь), частичная занятость","req":"Работа с кассой, внимательность, медкнижка","off":"Да (ТК РФ)","ben":"Скидки на продукцию, премии","comp":"Денежная + льготы","exp":"не указан","lo":39800,"hi":51700,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/130204000","reg":"Тюменская обл.","src":"hh.ru","ind":"торговля","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"частичная занятость","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":59,"t":"Уборщица-посудомойщица («Гастро Майнд»), 2/2, 250 ₽/час","req":"Медкнижка, знание санпинов, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":250,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137792620","reg":"Тюменская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за час","emp":"Сменная / почасовая","sch":"2/2, 250 ₽/час","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":60,"t":"Охранник на объект СУЭНКО («Новый Формат»), 1/3, смена 3000–3500 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":3000,"hi":3500,"one":null,"city":"Тобольск","url":"https://tobolsk.hh.ru/vacancy/138611409","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Сменная / почасовая","sch":"1/3, смена 3000–3500 ₽","pm":20644,"d":"сентябрь–октябрь 2026"},{"id":61,"t":"Уборщица/уборщик офисных помещений (ООО «Эвэнкс», ул. Мамина-Сибиряка, 58)","req":"Опыт не требуется, знание санпинов, уборка офиса","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":14100,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138498297","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":62,"t":"Уборщица/уборщик (ИНВИТРО)","req":"Опыт не требуется, знание санпинов, уборка офиса","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":12830,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138538585","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":63,"t":"Уборщик офисных помещений (ЕвроАзия, торговая компания)","req":"Опыт от 1 года, физическая выносливость","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":20000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138407470","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":64,"t":"Уборщица/уборщик (Добрые суши, сеть доставок)","req":"Медкнижка, аккуратность, опыт не требуется","off":"Да (ТК РФ)","ben":"Скидки на продукцию","comp":"Денежная + льготы","exp":"не указан","lo":15000,"hi":20000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137918637","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":65,"t":"Уборщик помещений (ГАУ «Областной центр реабилитации инвалидов»)","req":"Опыт не требуется, уборка территории, физическая выносливость","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"1–3 года","lo":15000,"hi":40000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/135749054","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":66,"t":"Дворник (ТСЖ Высоцкого-36)","req":"Опыт от 1 года, уборка территории, работа с инвентарем","off":"Да (ТК РФ)","ben":"Спецодежда","comp":"Денежная + льготы","exp":"не указан","lo":15000,"hi":30000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138279904","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":67,"t":"Санитарка/уборщица (Стоматологическая клиника «Олимпия»), подработка, 300 ₽/час","req":"Медкнижка, аккуратность, опыт не требуется","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":300,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137956884","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за час","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":68,"t":"Сотрудник на дома и квартиры в клининг (ООО «Клинвил»), подработка, 1000–5000 ₽/смена","req":"Опыт не требуется, уборка территорий, физическая выносливость","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":1000,"hi":5000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138142029","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":69,"t":"Уборщица/уборщик (ООО «НАТСТРОЙ»)","req":"Опыт не требуется, уборка помещений, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":4500,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137616725","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":70,"t":"Уборщица/уборщик офисных помещений (ООО «Уралгипрорезинотехника»), смена 2000 ₽","req":"Опыт не требуется, уборка офиса, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":2000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137135092","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":71,"t":"Уборщица/уборщик (ЗАО ПКП «Атомпромкомплекс»)","req":"Опыт не требуется, уборка помещений, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":20000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136642872","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":72,"t":"Мойщик/уборщица (УРАЛЭНЕРГОСЕРВИС), 270 ₽/час","req":"Опыт не требуется, уборка, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":270,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136662976","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за час","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":73,"t":"Уборщик производственных помещений (КДЦ им. Я.Б. Бейкина)","req":"Опыт от 1 года, уборка производственных помещений","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":20000,"hi":23000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137737429","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":74,"t":"Санитарка/уборщица стационара (Клиника «Здоровье 365»), смена от 2000 ₽","req":"Медкнижка, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":2000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/135019997","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":75,"t":"Дворник (МАДОУ детский сад № 50)","req":"Опыт от 1 года, уборка территории, работа с инвентарем","off":"Да (ТК РФ)","ben":"Спецодежда","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":18000,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137561411","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":76,"t":"Уборщик (МАОУ Гимназия № 202), подработка","req":"Опыт не требуется, уборка школы, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":20000,"hi":23000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/137523197","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":77,"t":"Горничная (USTA Hotels), подработка, 350 ₽/час","req":"Медкнижка, аккуратность, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, униформа","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":350,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/136432027","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за час","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":78,"t":"Горничная (USTA Hotels), подработка, смена от 3850 ₽","req":"Медкнижка, аккуратность, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, униформа","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":3850,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/134881989","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":79,"t":"Уборщица/уборщик (USTA Hotels), подработка, 3850–23100 ₽","req":"Медкнижка, аккуратность, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, униформа","comp":"Денежная + льготы","exp":"не указан","lo":3850,"hi":23100,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/134937765","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":80,"t":"Уборщица/уборщик (USTA Hotels), подработка, 3850–23100 ₽ (вторая вакансия)","req":"Медкнижка, аккуратность, работа в смену","off":"Да (ТК РФ)","ben":"Бесплатное питание, униформа","comp":"Денежная + льготы","exp":"не указан","lo":3850,"hi":23100,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/134937764","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":81,"t":"Разнорабочий оптового склада (ООО «Фудтрейд»), подработка, смена 3500 ₽","req":"Опыт от 1 года, работа на складе, физическая выносливость","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":3500,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/131233766","reg":"Свердловская обл.","src":"hh.ru","ind":"торговля (склад)","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":82,"t":"Разнорабочий оптового склада (ООО «Фудтрейд»), подработка, смена 3500 ₽ (вторая вакансия)","req":"Опыт от 1 года, работа на складе, физическая выносливость","off":"Да (ТК РФ)","ben":"Бесплатное питание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":3500,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/131233765","reg":"Свердловская обл.","src":"hh.ru","ind":"торговля (склад)","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":83,"t":"Горничная (ИП Хайруллин Р.Р.), подработка, ежедневные выплаты","req":"Медкнижка, аккуратность, опыт от 1 года","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":20000,"hi":50000,"one":null,"city":"Екатеринбург","url":"https://ekaterinburg.hh.ru/vacancy/138076168","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"Частичная занятость / подработка","sch":"подработка","pm":20438,"d":"05.11.2026"},{"id":84,"t":"Уборщица служебных помещений (ГБУЗ СО «Тугулымская ЦРБ»)","req":"Медкнижка, знание санпинов, аккуратность","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":12903,"hi":28000,"one":null,"city":"Тугулым","url":"https://ekaterinburg.hh.ru/vacancy/135702892","reg":"Свердловская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20438,"d":"05.11.2026"},{"id":85,"t":"Охранник (ООО НЧОП «Стрела»), смена от 4600 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Спецодежда, премии","comp":"Денежная + льготы","exp":"1–3 года","lo":null,"hi":null,"one":4600,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137411547","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":86,"t":"Охранник (ООО ЧОО «Нимак»), вахта, смена от 3000 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание, проживание","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":3000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137374368","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Вахта","sch":"вахта (метка hh.ru)","pm":20644,"d":"05.11.2026"},{"id":87,"t":"Охранник (ООО ЧОП «Эдельвейс-К»), смена 2422 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":2422,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137107495","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":88,"t":"Охранник (ООО ЧОП «Цитадель»), подработка, смена 3500–4000 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":3500,"hi":4000,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137960484","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20644,"d":"05.11.2026"},{"id":89,"t":"Охранник (ООО ЧОП «Центр Альфа»), смена от 3000 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":3000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137892517","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":90,"t":"Оператор видеонаблюдения (ООО ЧОП «Эдельвейс-К»), смена 2548 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"1–3 года","lo":null,"hi":null,"one":2548,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137107443","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":91,"t":"Старший смены охраны (ООО ЧОП «Эдельвейс-К»), смена 2646 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"1–3 года","lo":null,"hi":null,"one":2646,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137107412","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":92,"t":"Охранник (ООО ЧОО «Броня»), вахта, смена 2700–3200 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Бесплатное питание, проживание","comp":"Денежная + льготы","exp":"1–3 года","lo":2700,"hi":3200,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137669464","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"Вахта","sch":"вахта (метка hh.ru)","pm":20644,"d":"05.11.2026"},{"id":93,"t":"Охранник (ООО ЧОО «Альянс»), смена 2000–4000 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":2000,"hi":4000,"one":null,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137618916","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":94,"t":"Охранник 4 разряда (ООО ЧОП «Центр Альфа»), смена от 3000 ₽","req":"Удостоверение охранника, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"1–3 года","lo":null,"hi":null,"one":3000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/137892512","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":95,"t":"Вахтёр (УК «Колизей»)","req":"Внимательность, коммуникабельность, опыт от 1 года","off":"Да (ТК РФ)","ben":"Нет","comp":"Только денежная","exp":"не указан","lo":null,"hi":null,"one":18000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/139045558","reg":"Тюменская обл.","src":"hh.ru","ind":"охрана","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":20644,"d":"05.11.2026"},{"id":96,"t":"Гардеробщик (Гараж, территория развлечений), подработка, смена от 1000 ₽","req":"Коммуникабельность, физическая выносливость","off":"Да (ТК РФ)","ben":"Бесплатные билеты в кино","comp":"Денежная + льготы","exp":"не указан","lo":null,"hi":null,"one":1000,"city":"Тюмень","url":"https://tyumen.hh.ru/vacancy/138582215","reg":"Тюменская обл.","src":"hh.ru","ind":"общепит и гостиничный сервис","pt":"за смену","emp":"Частичная занятость / подработка","sch":"подработка","pm":20644,"d":"05.11.2026"},{"id":97,"t":"Дворник (Белый Кит), до 350 ₽/час","req":"Опыт не требуется, уборка территории, аккуратность","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":350,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/139052986","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за час","emp":"не указана в объявлении","sch":"не указан","pm":18992,"d":"05.11.2026"},{"id":98,"t":"Уборщица/уборщик в фитнес (5 ЯРДОВ)","req":"Медкнижка, знание санпинов, опыт не требуется","off":"Да (ТК РФ)","ben":"Бесплатное посещение фитнеса","comp":"Денежная + льготы","exp":"не указан","lo":12600,"hi":15000,"one":null,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138866752","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"в месяц","emp":"не указана в объявлении","sch":"не указан","pm":18992,"d":"05.11.2026"},{"id":99,"t":"Уборщица/уборщик на производство (ИП Ряхимов Р.Ф.), смена от 2800 ₽","req":"Опыт не требуется, уборка производственных помещений","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":2800,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138911076","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":18992,"d":"05.11.2026"},{"id":100,"t":"Уборщица/уборщик на производство (Ситистафф), смена от 2750 ₽","req":"Опыт не требуется, уборка производственных помещений","off":"Не указано","ben":"Нет","comp":"Неопределенная","exp":"не указан","lo":null,"hi":null,"one":2750,"city":"Челябинск","url":"https://chelyabinsk.hh.ru/vacancy/138829166","reg":"Челябинская обл.","src":"hh.ru","ind":"клининг и бытовые услуги","pt":"за смену","emp":"не указана в объявлении","sch":"не указан","pm":18992,"d":"05.11.2026"}];
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('ru-RU').replace(/ | /g,' ');
+const PAY = {'в месяц':'Месяц','за смену':'Смена','за час':'Час'};
+const PAYU = {'в месяц':'₽ / месяц','за смену':'₽ / смена','за час':'₽ / час'};
+const empNorm = e => e==='не указана в объявлении' ? 'Не указана' : e==='Частичная занятость / подработка' ? 'Подработка' : e==='Сменная / почасовая' ? 'Сменная' : e;
+const offNorm = o => o==='Да (ТК РФ)' ? 'ТК РФ' : o==='Нет (ГПХ)' ? 'ГПХ, без ТК' : 'Не указано';
+const cap = s => s.charAt(0).toUpperCase()+s.slice(1);
+DATA.forEach(v=>{
+  v.low = v.lo ?? v.one; v.high = v.hi ?? v.one;
+  v.E = empNorm(v.emp); v.O = offNorm(v.off); v.P = v.pt; v.I = cap(v.ind);
+  v.range = v.lo!=null && v.hi!=null;
+});
+const state = {pay:new Set(), emp:new Set(), off:new Set()};
+const uniq = (k,order) => { const c={}; DATA.forEach(v=>c[v[k]]=(c[v[k]]||0)+1); return Object.entries(c).sort((a,b)=>b[1]-a[1]); };
+
+function fillSelect(el, entries, all){
+  el.innerHTML = `<option value="">${all} (${DATA.length})</option>` + entries.map(([k,n])=>`<option value="${k}">${k} (${n})</option>`).join('');
+}
+fillSelect($('#city'), uniq('city'), 'Все города');
+fillSelect($('#ind'), uniq('I'), 'Все сферы');
+function chips(el, key, set, labelFn){
+  el.innerHTML = uniq(key).map(([k])=>`<button type="button" class="chip" aria-pressed="false" data-k="${k}">${labelFn?labelFn(k):k}</button>`).join('');
+  el.onclick = e => { const b=e.target.closest('.chip'); if(!b) return; const k=b.dataset.k;
+    set.has(k)?set.delete(k):set.add(k); b.setAttribute('aria-pressed', set.has(k)); render(); };
+}
+chips($('#fPay'),'P',state.pay,k=>PAY[k]);
+chips($('#fEmp'),'E',state.emp);
+chips($('#fOff'),'O',state.off);
+
+function calc(v){
+  const sh = Math.max(1,+$('#shifts').value||15), hr = Math.max(1,+$('#hours').value||8);
+  const mult = v.pt==='в месяц' ? 1 : v.pt==='за смену' ? sh : sh*hr;
+  const lo = v.low*mult, hi = v.high*mult;
+  let st;
+  if (hi < v.pm) st='bad'; else if (lo < v.pm) st='warn'; else st='ok';
+  const need = v.pt==='в месяц' ? null : Math.ceil(v.pm/v.low);
+  return {lo,hi,st,need,mult,sh,hr};
+}
+const ST = {bad:'Ниже ПМ',warn:'Нижняя граница ниже ПМ',ok:'Не ниже ПМ'};
+
+function priceText(v){
+  const u = PAYU[v.pt];
+  if (v.range) return [`${fmt(v.lo)}–${fmt(v.hi)}`,u];
+  return [fmt(v.one),u];
+}
+
+function card(v,m){
+  const c = calc(v), [big,unit] = priceText(v);
+  const scenario = v.pt!=='в месяц';
+  const scale = Math.max(v.pm*2, c.hi*1.05), pct = x=>Math.min(100,x/scale*100);
+  const stText = scenario ? (c.st==='bad'?`Ниже ПМ при ${c.sh} сменах`: c.st==='warn'?`Около ПМ при ${c.sh} сменах`:`Не ниже ПМ при ${c.sh} сменах`) : ST[c.st];
+  const monthLine = scenario
+    ? `≈ ${c.lo===c.hi?fmt(c.lo):fmt(c.lo)+'–'+fmt(c.hi)} ₽/мес при ${c.sh} смен${v.pt==='за час'?` × ${c.hr} ч`:''}`
+    : `${c.lo===c.hi?fmt(c.lo):fmt(c.lo)+'–'+fmt(c.hi)} ₽/мес по объявлению`;
+  const needLine = c.need ? `До ПМ нужно ${c.need} ${v.pt==='за час'?'ч':'смен'}` : `ПМ региона ${fmt(v.pm)} ₽`;
+  const schedule = v.sch && v.sch!=='не указан' ? v.sch : 'График не указан';
+  const offCls = v.O==='ТК РФ'?'ok':v.O==='ГПХ, без ТК'?'bad':'';
+  return `<li class="card s-${c.st}">
+    <div><h2 class="ttl">${v.t}</h2><div class="where">${v.city}, ${v.reg} · ${v.src}</div></div>
+    <div class="price"><div class="big">${big}</div><div class="unit">${unit}</div></div>
+    <div class="tags">
+      ${m?`<span class="score ${m.sc<60?'mid':''}" title="Совпадение с резюме">${m.sc}%</span>`:''}
+      <span class="tag ${c.st}">${stText}</span>
+      <span class="tag">Оплата: ${PAY[v.pt].toLowerCase()}</span>
+      <span class="tag">${v.E==='Не указана'?'Занятость не указана':v.E}</span>
+      ${schedule.toLowerCase()===v.E.toLowerCase()?'':`<span class="tag">${schedule}</span>`}
+      <span class="tag ${offCls}">${v.O==='Не указано'?'Оформление не указано':'Оформление: '+v.O}</span>
+      <span class="tag">${v.I}</span>
+    </div>
+    ${m&&m.why.length?`<div class="why"><b>Почему подходит:</b> ${esc(m.why.join('; '))}</div>`:''}
+    <div class="meter">
+      <div class="track" role="img" aria-label="${monthLine}, ПМ ${fmt(v.pm)} ₽">
+        <div class="fill rng ${c.st}" style="width:${pct(c.hi)}%"></div>
+        <div class="fill ${c.st}" style="width:${pct(c.lo)}%"></div>
+        <div class="mark" style="left:${pct(v.pm)}%"></div>
+      </div>
+      <div class="mline"><span>${monthLine}</span><span>${needLine}</span></div>
+    </div>
+    <details><summary>Подробнее</summary>
+      <dl>
+        <dt>Требования</dt><dd>${v.req||'—'}</dd>
+        <dt>Опыт</dt><dd>${v.exp}</dd>
+        <dt>Льготы и бонусы</dt><dd>${v.ben||'—'}</dd>
+        <dt>Тип компенсации</dt><dd>${v.comp}</dd>
+        <dt>ПМ региона</dt><dd>${fmt(v.pm)} ₽ (${v.reg})</dd>
+        <dt>Дата сбора</dt><dd>${v.d}</dd>
+        <dt>Объявление</dt><dd><a href="${v.url}" target="_blank" rel="noopener">Открыть на ${v.src} ↗</a></dd>
+      </dl>
+    </details></li>`;
+}
+
+function render(){
+  const q=$('#q').value.trim().toLowerCase(), city=$('#city').value, ind=$('#ind').value, below=$('#onlyBelow').checked;
+  let items = DATA.filter(v=>
+    (!q || v.t.toLowerCase().includes(q)) && (!city||v.city===city) && (!ind||v.I===ind) &&
+    (!state.pay.size||state.pay.has(v.P)) && (!state.emp.size||state.emp.has(v.E)) && (!state.off.size||state.off.has(v.O))
+  ).map(v=>({v,c:calc(v)}));
+  if (below) items = items.filter(x=>x.c.st==='bad');
+  const s=$('#sort').value;
+  items.sort((a,b)=> s==='dec' ? b.c.lo-a.c.lo : a.c.lo-b.c.lo);
+  if (s==='gap') items.sort((a,b)=>(a.c.lo/a.v.pm)-(b.c.lo/b.v.pm));
+  $('#list').innerHTML = items.length ? items.map(x=>card(x.v)).join('') : '<li class="empty">Ничего не найдено. Ослабьте фильтры или нажмите «Сбросить фильтры».</li>';
+  $('#stShown').textContent = items.length;
+  $('#stBelow').textContent = items.filter(x=>x.c.st==='bad').length;
+  $('#stOff').textContent = items.filter(x=>x.v.O==='ТК РФ').length;
+  $('#count').textContent = `Найдено: ${items.length} из ${DATA.length}`;
+}
+['#q','#city','#ind','#sort','#onlyBelow','#shifts','#hours'].forEach(s=>$(s).addEventListener('input',render));
+$('#reset').onclick=()=>{ $('#q').value='';$('#city').value='';$('#ind').value='';$('#onlyBelow').checked=false;$('#sort').value='inc';
+  $('#shifts').value=15;$('#hours').value=8; Object.values(state).forEach(s=>s.clear());
+  document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed','false')); render(); };
+render();
+
+/* ===================== РЕЗЮМЕ И ПОДБОР ===================== */
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lines = s => String(s||'').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+const now = new Date(), nowM = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+const SAMPLE = {
+  example:true, first:'Иван', last:'Петров', city:'Екатеринбург', reloc:false,
+  phone:'+7 (900) 000-00-00', tg:'@ivan_petrov_example', email:'ivan.petrov@example.com', photo:'',
+  position:'Охранник',
+  about:'Охранник с опытом дежурств на объектах с видеонаблюдением и пропускным режимом. Спокойно действую по инструкции и веду журнал смен без пропусков. Ищу стабильную работу по ТК РФ рядом с домом, готов к графику сутки через двое.',
+  skills:'удостоверение охранника, видеонаблюдение, пропускной режим, работа с кассой, физическая выносливость',
+  courses:'Повышение квалификации охранника, 2024',
+  exp:[
+    {company:'ЧОП «Пример-Щит»',sphere:'Охранные услуги',pos:'Охранник',from:'2023-03',to:'',cur:true,
+     duties:'Охрана склада и пропускной режим\nКонтроль камер видеонаблюдения',
+     ach:'Провёл более 120 дежурств без происшествий\nСнизил число несанкционированных входов с 6 до 1 в месяц'},
+    {company:'Магазин «Продукты у дома»',sphere:'Розничная торговля',pos:'Продавец-кассир',from:'2021-06',to:'2023-02',cur:false,
+     duties:'Работа с кассой и приёмка товара',
+     ach:'Обслуживал до 150 покупателей за смену\nНоль расхождений по кассе за 20 месяцев'}],
+  edu:[{inst:'Профессиональное училище № 1, Екатеринбург',spec:'Повар, кондитер',year:'2020'}],
+  minInc:'', emp:[], onlyTK:false, onlyAbove:false
+};
+const EMPTY = {example:false,first:'',last:'',city:'',reloc:false,phone:'',tg:'',email:'',photo:'',position:'',about:'',skills:'',courses:'',exp:[],edu:[],minInc:'',emp:[],onlyTK:false,onlyAbove:false};
+let R;
+try { const s = localStorage.getItem('rbi_resume'); R = s ? Object.assign({},EMPTY,JSON.parse(s)) : null; } catch(e){ R=null; }
+if(!R) R = JSON.parse(JSON.stringify(SAMPLE));
+function save(){ try{ localStorage.setItem('rbi_resume', JSON.stringify(R)); }catch(e){} }
+
+// города для подсказок
+$('#cityList').innerHTML = [...new Set(DATA.map(v=>v.city))].map(c=>`<option value="${esc(c)}">`).join('');
+
+/* --- форма --- */
+function bindSimple(){
+  document.querySelectorAll('[data-k]').forEach(el=>{
+    const k=el.dataset.k;
+    if(el.type==='checkbox') el.checked=!!R[k]; else el.value = R[k]??'';
+  });
+}
+function expItem(x,i){
+  return `<div class="item" data-i="${i}">
+    <div class="g2">
+      <div><label>Компания</label><input type="text" data-l="exp" data-f="company" value="${esc(x.company)}"></div>
+      <div><label>Сфера деятельности</label><input type="text" data-l="exp" data-f="sphere" value="${esc(x.sphere)}"></div>
+      <div><label>Должность</label><input type="text" data-l="exp" data-f="pos" value="${esc(x.pos)}"></div>
+    </div>
+    <div class="g2">
+      <div><label>С</label><input type="month" data-l="exp" data-f="from" value="${esc(x.from)}"></div>
+      <div><label>По</label><input type="month" data-l="exp" data-f="to" value="${esc(x.to)}" ${x.cur?'disabled':''}></div>
+      <div><label class="toggle" style="margin-top:26px"><input type="checkbox" data-l="exp" data-f="cur" ${x.cur?'checked':''}> По настоящее время</label></div>
+    </div>
+    <div><label>Ключевые обязанности (каждая с новой строки)</label><textarea rows="3" data-l="exp" data-f="duties">${esc(x.duties)}</textarea></div>
+    <div><label>Достижения в цифрах (каждое с новой строки)</label><textarea rows="3" data-l="exp" data-f="ach" placeholder="Например: сократил время обслуживания на 20% за квартал">${esc(x.ach)}</textarea></div>
+    <button class="btn ghost" type="button" data-rm="exp" data-i="${i}">Удалить место работы</button>
+  </div>`;
+}
+function eduItem(x,i){
+  return `<div class="item" data-i="${i}"><div class="g2">
+    <div><label>Учебное заведение</label><input type="text" data-l="edu" data-f="inst" value="${esc(x.inst)}"></div>
+    <div><label>Специальность</label><input type="text" data-l="edu" data-f="spec" value="${esc(x.spec)}"></div>
+    <div><label>Год окончания</label><input type="text" inputmode="numeric" maxlength="4" data-l="edu" data-f="year" value="${esc(x.year)}"></div>
+  </div><button class="btn ghost" type="button" data-rm="edu" data-i="${i}">Удалить</button></div>`;
+}
+function buildLists(){
+  $('#expList').innerHTML = R.exp.map(expItem).join('') || '<p class="hint">Пока нет записей. Если опыта нет, оставьте пусто и сделайте упор на навыки и образование.</p>';
+  $('#eduList').innerHTML = R.edu.map(eduItem).join('') || '<p class="hint">Пока нет записей.</p>';
+}
+const empOpts = [...new Set(DATA.map(v=>v.E))];
+function buildEmp(){
+  $('#rEmp').innerHTML = empOpts.map(k=>`<button type="button" class="chip" data-k="${esc(k)}" aria-pressed="${R.emp.includes(k)}">${esc(k)}</button>`).join('');
+}
+$('#rEmp').onclick = e=>{ const b=e.target.closest('.chip'); if(!b) return; const k=b.dataset.k;
+  R.emp = R.emp.includes(k)? R.emp.filter(x=>x!==k) : [...R.emp,k]; b.setAttribute('aria-pressed',R.emp.includes(k)); touch(); };
+
+$('#form').addEventListener('input', e=>{
+  const t=e.target;
+  if(t.dataset.k){ R[t.dataset.k] = t.type==='checkbox'? t.checked : t.value; }
+  else if(t.dataset.l){
+    const i=+t.closest('.item').dataset.i, it=R[t.dataset.l][i], f=t.dataset.f;
+    it[f] = t.type==='checkbox'? t.checked : t.value;
+    if(f==='cur'){ const to=t.closest('.item').querySelector('[data-f=to]'); to.disabled=t.checked; if(t.checked){ it.to=''; to.value=''; } }
+  } else return;
+  touch();
+});
+$('#form').addEventListener('click', e=>{
+  const b=e.target.closest('[data-rm]'); if(!b) return;
+  R[b.dataset.rm].splice(+b.dataset.i,1); buildLists(); touch();
+});
+$('#addExp').onclick=()=>{ R.exp.push({company:'',sphere:'',pos:'',from:'',to:'',cur:false,duties:'',ach:''}); buildLists(); touch(); };
+$('#addEdu').onclick=()=>{ R.edu.push({inst:'',spec:'',year:''}); buildLists(); touch(); };
+$('#clearEx').onclick=()=>{ R=JSON.parse(JSON.stringify(EMPTY)); fullRebuild(); touch(); };
+$('#rmPhoto').onclick=()=>{ R.photo=''; $('#r_photo').value=''; touch(); };
+$('#r_photo').onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  const img=new Image(), url=URL.createObjectURL(f);
+  img.onload=()=>{ const w=240,h=300,c=document.createElement('canvas'); c.width=w;c.height=h;
+    const ctx=c.getContext('2d'), s=Math.max(w/img.width,h/img.height), dw=img.width*s, dh=img.height*s;
+    ctx.drawImage(img,(w-dw)/2,(h-dh)/2,dw,dh); R.photo=c.toDataURL('image/jpeg',.82); URL.revokeObjectURL(url); touch(); };
+  img.src=url;
+};
+
+/* --- месяцы и опыт --- */
+const mIdx = s => { if(!s) return null; const [y,m]=s.split('-').map(Number); return y*12+m-1; };
+const fmtM = s => { if(!s) return ''; const [y,m]=s.split('-'); return `${m}.${y}`; };
+function expMonths(){
+  return R.exp.reduce((sum,x)=>{ const a=mIdx(x.from), b=x.cur? mIdx(nowM) : mIdx(x.to); return (a!=null&&b!=null&&b>=a)? sum+(b-a+1):sum; },0);
+}
+function sortedExp(){
+  return R.exp.map((x,i)=>({x,i})).sort((a,b)=>{
+    const ea=a.x.cur? 1e9 : (mIdx(a.x.to)??-1), eb=b.x.cur? 1e9 : (mIdx(b.x.to)??-1);
+    return eb-ea || (mIdx(b.x.from)??0)-(mIdx(a.x.from)??0);
+  }).map(o=>o.x);
+}
+
+/* --- лист резюме --- */
+const ph = t => `<span class="ph">${t}</span>`;
+function renderSheet(){
+  const name = [R.first,R.last].filter(Boolean).join(' ');
+  const contacts = [
+    R.city ? esc(R.city)+(R.reloc?' (готов к переезду)':'') : '',
+    R.phone?esc(R.phone):'', R.tg?esc(R.tg):'', R.email?esc(R.email):''].filter(Boolean);
+  const exp = sortedExp();
+  let h = `<div class="head">${R.photo?`<img src="${R.photo}" alt="Фото">`:''}<div>
+    <h2>${name?esc(name):ph('Имя Фамилия')}</h2>
+    <div class="pos">${R.position?esc(R.position):ph('Желаемая должность')}</div>
+    <div class="contacts">${contacts.length? contacts.map(c=>`<span>${c}</span>`).join('') : ph('Город, телефон, Telegram, почта')}</div></div></div>`;
+  if(R.about.trim()) h+=`<h4>О себе</h4><div>${esc(R.about)}</div>`;
+  h+=`<h4>Опыт работы</h4>`;
+  if(!exp.length) h+=ph('Добавьте места работы или подчеркните навыки и образование');
+  exp.forEach(x=>{
+    const per = (x.from?fmtM(x.from):'…')+' – '+(x.cur?'по настоящее время':(x.to?fmtM(x.to):'…'));
+    const d=lines(x.duties), a=lines(x.ach);
+    h+=`<div class="job"><div class="jt"><span>${esc(x.pos||'Должность')}</span><span class="d">${per}</span></div>
+      <div class="co">${esc(x.company||'Компания')}${x.sphere?' · '+esc(x.sphere):''}</div>
+      ${d.length?`<ul>${d.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}
+      ${a.length?`<div class="ac">Достижения</div><ul>${a.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`:''}</div>`;
+  });
+  const sk=R.skills.split(/[,\n;]+/).map(s=>s.trim()).filter(Boolean);
+  if(sk.length) h+=`<h4>Ключевые навыки</h4><div class="sk">${sk.map(s=>`<span>${esc(s)}</span>`).join('')}</div>`;
+  const ed=R.edu.filter(e=>e.inst||e.spec||e.year), co=lines(R.courses);
+  if(ed.length||co.length){ h+=`<h4>Образование</h4>`;
+    ed.forEach(e=>h+=`<div class="jt"><span style="font-weight:500">${esc(e.inst)}${e.spec?', '+esc(e.spec):''}</span><span class="d">${esc(e.year)}</span></div>`);
+    if(co.length) h+=`<ul>${co.map(l=>`<li>${esc(l)}</li>`).join('')}</ul>`; }
+  $('#sheet').innerHTML=h;
+  // оценка объёма: высота листа относительно A4 при его ширине
+  const sh=$('#sheet'), w=sh.clientWidth||700, pages=sh.scrollHeight/(w*297/210);
+  $('#pageInfo').textContent = `Объём ≈ ${pages.toFixed(1).replace('.',',')} стр. A4`;
+  return pages;
+}
+
+/* --- проверка по требованиям --- */
+const CLICHE=['стрессоустойчив','коммуникабельн','целеустремлен','целеустремлён','ответственн','исполнительн','обучаем','пунктуальн'];
+function sentences(s){ return (s.trim().match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[]).map(x=>x.trim()).filter(x=>x.length>2); }
+function renderChecks(pages){
+  const c=[]; const add=(lv,t)=>c.push([lv,t]);
+  const miss=[]; if(!R.first||!R.last)miss.push('имя и фамилию'); if(!R.city)miss.push('город'); if(!(R.phone||R.tg||R.email))miss.push('телефон, Telegram или почту');
+  miss.length? add('b','Контакты: добавьте '+miss.join(', ')) : add('o','Контакты заполнены');
+  if(!R.position.trim()) add('b','Укажите желаемую должность');
+  else if(/[\/,;]|\sили\s/i.test(R.position)) add('w','Должность: одно резюме — одна должность, уберите перечисление');
+  else add('o','Желаемая должность одна и конкретная');
+  const ss=sentences(R.about);
+  if(!ss.length) add('b','«О себе»: напишите 3–4 предложения');
+  else if(ss.length<3||ss.length>4) add('w',`«О себе»: сейчас ${ss.length} предл., нужно 3–4`);
+  else add('o','«О себе»: 3–4 предложения');
+  const cl=CLICHE.filter(w=>R.about.toLowerCase().includes(w)); if(cl.length) add('w','«О себе»: уберите шаблонные слова ('+cl.join(', ')+'), замените фактами');
+  if(!R.exp.length) add('w','Опыт не указан: подчеркните навыки, курсы и образование');
+  else {
+    const noNum=R.exp.filter(x=>!lines(x.ach).some(l=>/\d/.test(l)));
+    noNum.length? add('w',`Достижения с цифрами: не хватает в ${noNum.length} из ${R.exp.length} местах работы`) : add('o','Во всех местах работы есть достижения с цифрами');
+    const old=R.exp.filter(x=>!x.cur && x.to && mIdx(nowM)-mIdx(x.to)>84 && (lines(x.duties).length+lines(x.ach).length)>2);
+    if(old.length) add('w','Опыт старше 7 лет: сократите до одной строки');
+  }
+  const sk=R.skills.split(/[,\n;]+/).map(s=>s.trim()).filter(Boolean);
+  sk.length>=3? add('o',`Навыки: ${sk.length}`) : add('w','Навыки: добавьте минимум 3 из текстов вакансий');
+  (R.edu.some(e=>e.inst)) ? add('o','Образование указано') : add('w','Добавьте образование');
+  pages>2 ? add('b','Объём больше 2 страниц') : pages>1.02 ? add('w','Объём больше одной страницы: сократите, если опыта немного') : add('o','Объём: помещается на одну страницу A4');
+  add('w','Грамотность сервис не проверяет. Перечитайте текст перед отправкой.');
+  const m={o:['✓','okc'],w:['!','wc'],b:['✕','bc']};
+  $('#checks').innerHTML=c.map(([l,t])=>`<li><span class="mk ${m[l][1]}">${m[l][0]}</span><span>${esc(t)}</span></li>`).join('');
+  $('#aboutCnt').textContent = `Предложений: ${ss.length} (нужно 3–4)`;
+}
+
+/* --- PDF --- */
+$('#savePdf').onclick=()=>{
+  const old=document.title, nm=[R.last,R.first,R.position].filter(Boolean).join('_').replace(/[\s\/\\:*?"<>|]+/g,'_')||'Резюме';
+  try{ document.title=nm; window.print(); }catch(e){} finally{ setTimeout(()=>document.title=old,500); }
+};
+$('#toMatch').onclick=()=>{ location.hash='match'; };
+
+/* --- подбор --- */
+const GROUPS=[
+ ['убор','клини','санит','горни','дворн','мойщ','чисти'],
+ ['охран','сторо','видео','вахте','безоп'],
+ ['офиц','бармен','повар','кухон','посуд','ранне','кондит','кафе','столо'],
+ ['касси','прода','гарде','склад','разно','грузч','комплек','консул']
+];
+const stem = w => w.length>=4 ? w.slice(0,5) : '';
+const toks = s => (String(s).toLowerCase().match(/[а-яёa-z0-9]+/g)||[]).map(stem).filter(Boolean);
+const groupOf = set => GROUPS.findIndex(g=>g.some(p=>[...set].some(t=>t.startsWith(p.slice(0,5))||p.startsWith(t))));
+function scoreVacancy(v){
+  const why=[]; let sc=0;
+  const posT=new Set(toks(R.position)), vt=new Set(toks(v.t)), vtext=new Set(toks(v.t+' '+v.req+' '+v.ben));
+  // должность 40
+  if(posT.size){
+    const direct=[...posT].some(t=>vt.has(t));
+    if(direct){ sc+=40; why.push('совпала должность'); }
+    else { const g=groupOf(posT); if(g>=0 && groupOf(vt)===g){ sc+=26; why.push('смежная должность'); } }
+  }
+  // навыки 20
+  const sk=R.skills.split(/[,\n;]+/).map(s=>s.trim()).filter(Boolean), hit=[];
+  sk.forEach(s=>{ const tt=[...new Set(toks(s))]; if(tt.length && tt.filter(t=>vtext.has(t)).length>=Math.ceil(tt.length/2)) hit.push(s); });
+  if(sk.length){ sc+=20*Math.min(1,hit.length/Math.min(sk.length,2)); if(hit.length) why.push('навыки: '+hit.slice(0,3).join(', ')); }
+  // город 15
+  const same = R.city && v.city.toLowerCase()===R.city.trim().toLowerCase();
+  if(!R.city) sc+=7; else if(same){ sc+=15; why.push('ваш город'); } else if(R.reloc){ sc+=6; why.push('другой город, вы готовы к переезду'); }
+  // занятость 10
+  if(!R.emp.length) sc+=10; else if(R.emp.includes(v.E)){ sc+=10; why.push('нужная занятость'); } else if(v.E==='Не указана') sc+=5;
+  // доход 10
+  const c=calc(v), minI=+R.minInc||0;
+  if(!minI) sc+=10; else if(c.lo>=minI){ sc+=10; why.push('доход не ниже желаемого'); } else if(c.hi>=minI){ sc+=6; why.push('верхняя граница дохода достигает желаемого'); }
+  // опыт 5
+  const yrs=expMonths()/12;
+  if(v.exp==='не указан'){ sc+=5; } else if(v.exp==='1–3 года' ? yrs>=1 : yrs>3){ sc+=5; why.push('опыт подходит'); }
+  return {v,c,sc:Math.round(sc),why,same};
+}
+function renderMatch(){
+  const hasPos = R.position.trim().length>0;
+  let items = DATA.map(scoreVacancy).filter(x=> R.city && !x.same && !R.reloc ? false : true);
+  if(R.onlyTK) items=items.filter(x=>x.v.O==='ТК РФ');
+  if(R.onlyAbove) items=items.filter(x=>x.c.st!=='bad');
+  items=items.filter(x=>x.sc>=35).sort((a,b)=>b.sc-a.sc || b.c.lo-a.c.lo).slice(0,40);
+  const yrs=expMonths()/12;
+  $('#matchHead').innerHTML = `<h2>Подбор для: ${esc([R.first,R.last].filter(Boolean).join(' ')||'вашего резюме')}</h2>
+    <div class="where">Должность: <b>${esc(R.position||'не указана')}</b> · Город: <b>${esc(R.city||'не указан')}</b>${R.reloc?' (переезд возможен)':''} · Опыт: <b>${yrs? yrs.toFixed(1).replace('.',',')+' г.':'нет'}</b> · Навыков: <b>${R.skills.split(/[,\n;]+/).filter(s=>s.trim()).length}</b></div>
+    <div class="where">Оценка 0–100: должность 40, навыки 20, город 15, занятость 10, доход 10, опыт 5. Меняйте резюме и параметры поиска, список обновится сам.</div>
+    ${hasPos?'':'<div class="tag warn" style="width:max-content">Укажите желаемую должность на вкладке «Резюме», иначе подбор неточный</div>'}`;
+  $('#mCount').textContent = `Подходит: ${items.length} из ${DATA.length}`;
+  $('#mList').innerHTML = items.length? items.map(x=>card(x.v,x)).join('') : '<li class="empty">Подходящих вакансий нет. Расширьте параметры: уберите ограничения по занятости или оформлению, отметьте готовность к переезду.</li>';
+  $('#tabMatchN').textContent = items.length;
+}
+
+/* --- общие обновления --- */
+function touch(){
+  R.example = R.example && canon(strip(R))===canon(strip(SAMPLE));
+  $('#exBanner').hidden=!R.example;
+  const pages=renderSheet(); renderChecks(pages); save();
+  if(!$('#viewMatch').hidden) renderMatch(); else renderMatchCount();
+}
+const strip = o => Object.assign({},o,{example:0});
+function renderMatchCount(){ const keep=$('#viewMatch').hidden; /* счётчик в табе */
+  const items=DATA.map(scoreVacancy).filter(x=>!(R.city&&!x.same&&!R.reloc)).filter(x=>!R.onlyTK||x.v.O==='ТК РФ').filter(x=>!R.onlyAbove||x.c.st!=='bad').filter(x=>x.sc>=35);
+  $('#tabMatchN').textContent=items.length; }
+function fullRebuild(){ bindSimple(); buildLists(); buildEmp(); }
+
+/* --- вкладки по hash --- */
+const VIEWS={catalog:'#viewCatalog',resume:'#viewResume',match:'#viewMatch'};
+function route(){
+  const h=(location.hash||'#catalog').slice(1); const key=VIEWS[h]?h:'catalog';
+  Object.entries(VIEWS).forEach(([k,sel])=>{ $(sel).hidden=k!==key; });
+  document.querySelectorAll('.tab').forEach(a=>a.getAttribute('href')==='#'+key? a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
+  document.querySelector('header .stats').hidden = key!=='catalog';
+  if(key==='match') renderMatch();
+  if(key==='resume'){ const p=renderSheet(); renderChecks(p); }
+}
+window.addEventListener('hashchange',route);
+['#shifts','#hours'].forEach(s=>$(s).addEventListener('input',()=>{ if(!$('#viewMatch').hidden) renderMatch(); else renderMatchCount(); }));
+fullRebuild(); $('#exBanner').hidden=!R.example; route(); renderMatchCount();
+
+function canon(o){return JSON.stringify(o,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((a,x)=>(a[x]=v[x],a),{}):v);}
+</script>
+
+</body></html>
